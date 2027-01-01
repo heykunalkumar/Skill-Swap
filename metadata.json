@@ -1,0 +1,6 @@
+{
+  "name": "Skill Swap",
+  "description": "A free peer-to-peer platform where people exchange skills directly without paying for expensive courses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,525 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSkillList(listData) {
+      return listData is list
+        && listData.size() <= 15
+        && (listData.size() == 0 || (listData[0] is string && listData[0].size() >= 1 && listData[0].size() <= 60));
+    }
+
+    function isValidUserPrivate(data, expectedUid) {
+      return data.keys().hasAll(['userId', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == expectedUid
+        && data.userId == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, expectedUid) {
+      return data.keys().hasAll([
+          'userId',
+          'name',
+          'bio',
+          'skillsToTeach',
+          'skillsToLearn',
+          'isListed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'name',
+          'bio',
+          'skillsToTeach',
+          'skillsToLearn',
+          'isListed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == expectedUid
+        && data.userId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.bio is string
+        && data.bio.size() <= 300
+        && isValidSkillList(data.skillsToTeach)
+        && isValidSkillList(data.skillsToLearn)
+        && data.isListed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSwap(data, expectedSwapId) {
+      return data.keys().hasAll([
+          'swapId',
+          'fromUserId',
+          'fromUserName',
+          'toUserId',
+          'toUserName',
+          'offerSkill',
+          'requestSkill',
+          'message',
+          'status',
+          'participants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'swapId',
+          'fromUserId',
+          'fromUserName',
+          'toUserId',
+          'toUserName',
+          'offerSkill',
+          'requestSkill',
+          'message',
+          'status',
+          'participants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.swapId)
+        && data.swapId == expectedSwapId
+        && isValidId(data.fromUserId)
+        && isValidId(data.toUserId)
+        && data.fromUserId != data.toUserId
+        && data.fromUserName is string
+        && data.fromUserName.size() >= 1
+        && data.fromUserName.size() <= 80
+        && data.toUserName is string
+        && data.toUserName.size() >= 1
+        && data.toUserName.size() <= 80
+        && data.offerSkill is string
+        && data.offerSkill.size() >= 1
+        && data.offerSkill.size() <= 60
+        && data.requestSkill is string
+        && data.requestSkill.size() >= 1
+        && data.requestSkill.size() <= 60
+        && data.message is string
+        && data.message.size() <= 300
+        && data.status in ['pending', 'accepted', 'rejected', 'completed']
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.fromUserId in data.participants
+        && data.toUserId in data.participants
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWallet(data, expectedUid) {
+      return data.keys().hasAll([
+          'userId',
+          'balance',
+          'earnedTotal',
+          'spentTotal',
+          'lastSessionId',
+          'lastSwapId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'balance',
+          'earnedTotal',
+          'spentTotal',
+          'lastSessionId',
+          'lastSwapId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == expectedUid
+        && data.balance is int
+        && data.balance >= 0
+        && data.earnedTotal is int
+        && data.earnedTotal >= 0
+        && data.spentTotal is int
+        && data.spentTotal >= 0
+        && data.lastSessionId is string
+        && data.lastSessionId.size() <= 128
+        && data.lastSwapId is string
+        && data.lastSwapId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAtomicCreditTransfer(userId, beforeData, afterData) {
+      let sId = afterData.lastSessionId;
+      let swId = afterData.lastSwapId;
+      let sessPath = /databases/$(database)/documents/swaps/$(swId)/sessions/$(sId);
+      return isValidId(sId)
+        && isValidId(swId)
+        && exists(sessPath)
+        && get(sessPath).data.status == 'pending'
+        && getAfter(sessPath).data.status == 'confirmed'
+        && get(sessPath).data.learnerId == request.auth.uid
+        && afterData.diff(beforeData).affectedKeys().hasOnly([
+          'balance',
+          'earnedTotal',
+          'spentTotal',
+          'lastSessionId',
+          'lastSwapId',
+          'updatedAt'
+        ])
+        && afterData.userId == beforeData.userId
+        && afterData.createdAt == beforeData.createdAt
+        && afterData.updatedAt == request.time
+        && (
+          // Learner spends 1 credit
+          (userId == get(sessPath).data.learnerId
+            && afterData.balance == beforeData.balance - 1
+            && afterData.balance >= 0
+            && afterData.spentTotal == beforeData.spentTotal + 1
+            && afterData.earnedTotal == beforeData.earnedTotal)
+          // Teacher earns 1 credit
+          || (userId == get(sessPath).data.teacherId
+            && afterData.balance == beforeData.balance + 1
+            && afterData.earnedTotal == beforeData.earnedTotal + 1
+            && afterData.spentTotal == beforeData.spentTotal)
+        );
+    }
+
+    // Strictly isolated private account data (email & credit wallet)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && (docId == 'info' || docId == 'wallet') && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isSignedIn() && (
+        (docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+        || (docId == 'wallet'
+          && isOwner(userId)
+          && isValidWallet(incoming(), userId)
+          && incoming().balance == 2
+          && incoming().earnedTotal == 0
+          && incoming().spentTotal == 0
+          && incoming().lastSessionId == ''
+          && incoming().lastSwapId == ''
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+      );
+      allow update: if isValidId(userId) && isSignedIn() && (
+        (docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time)
+        || (docId == 'wallet'
+          && isValidWallet(incoming(), userId)
+          && isValidAtomicCreditTransfer(userId, existing(), incoming()))
+      );
+      allow delete: if isValidId(userId) && docId == 'info' && isOwner(userId);
+    }
+
+    // Public skill profiles (zero PII)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || (resource != null && existing().isListed == true));
+      allow list: if existing().isListed == true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'bio',
+          'skillsToTeach',
+          'skillsToLearn',
+          'isListed',
+          'updatedAt'
+        ])
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Swap requests strictly between sender and recipient
+    match /swaps/{swapId} {
+      allow get: if isValidId(swapId)
+        && isSignedIn()
+        && resource != null
+        && request.auth.uid in existing().participants;
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().participants;
+      allow create: if isValidId(swapId)
+        && isSignedIn()
+        && isValidSwap(incoming(), swapId)
+        && incoming().fromUserId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/profiles/$(incoming().fromUserId))
+        && exists(/databases/$(database)/documents/profiles/$(incoming().toUserId));
+      allow update: if isValidId(swapId)
+        && isSignedIn()
+        && isValidSwap(incoming(), swapId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().updatedAt == request.time
+        && (
+          // Action: recipient accepts or rejects a pending request
+          (existing().toUserId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status in ['accepted', 'rejected'])
+          // Action: either participant marks an accepted swap as completed
+          || (request.auth.uid in existing().participants
+            && existing().status == 'accepted'
+            && incoming().status == 'completed')
+        );
+      allow delete: if isValidId(swapId)
+        && isSignedIn()
+        && resource != null
+        && existing().fromUserId == request.auth.uid
+        && existing().status == 'pending';
+
+      function isAcceptedSwapParticipant(targetSwapId) {
+        let swapPath = /databases/$(database)/documents/swaps/$(targetSwapId);
+        return exists(swapPath)
+          && get(swapPath).data.status in ['accepted', 'completed']
+          && request.auth.uid in get(swapPath).data.participants;
+      }
+
+      function isValidSwapMessage(data, expectedSwapId, expectedMessageId) {
+        return data.keys().hasAll([
+            'messageId',
+            'swapId',
+            'senderId',
+            'senderName',
+            'text',
+            'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'messageId',
+            'swapId',
+            'senderId',
+            'senderName',
+            'text',
+            'createdAt'
+          ])
+          && isValidId(data.messageId)
+          && data.messageId == expectedMessageId
+          && isValidId(data.swapId)
+          && data.swapId == expectedSwapId
+          && isValidId(data.senderId)
+          && data.senderId == request.auth.uid
+          && data.senderName is string
+          && data.senderName.size() >= 1
+          && data.senderName.size() <= 80
+          && data.text is string
+          && data.text.size() >= 1
+          && data.text.size() <= 500
+          && data.createdAt is timestamp;
+      }
+
+      // Chat messages strictly restricted to participants of an accepted swap
+      match /messages/{messageId} {
+        allow get: if isValidId(swapId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && isAcceptedSwapParticipant(swapId);
+        allow list: if isValidId(swapId)
+          && isSignedIn()
+          && isAcceptedSwapParticipant(swapId);
+        allow create: if isValidId(swapId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && isValidSwapMessage(incoming(), swapId, messageId)
+          && incoming().createdAt == request.time
+          && isAcceptedSwapParticipant(swapId);
+        allow update, delete: if false;
+      }
+
+      function isValidSwapSession(data, expectedSwapId, expectedSessionId) {
+        return data.keys().hasAll([
+            'sessionId',
+            'swapId',
+            'teacherId',
+            'teacherName',
+            'learnerId',
+            'learnerName',
+            'skill',
+            'status',
+            'createdAt',
+            'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'sessionId',
+            'swapId',
+            'teacherId',
+            'teacherName',
+            'learnerId',
+            'learnerName',
+            'skill',
+            'status',
+            'createdAt',
+            'updatedAt'
+          ])
+          && isValidId(data.sessionId)
+          && data.sessionId == expectedSessionId
+          && isValidId(data.swapId)
+          && data.swapId == expectedSwapId
+          && isValidId(data.teacherId)
+          && isValidId(data.learnerId)
+          && data.teacherId != data.learnerId
+          && data.teacherName is string
+          && data.teacherName.size() >= 1
+          && data.teacherName.size() <= 80
+          && data.learnerName is string
+          && data.learnerName.size() >= 1
+          && data.learnerName.size() <= 80
+          && data.skill is string
+          && data.skill.size() >= 1
+          && data.skill.size() <= 60
+          && data.status in ['pending', 'confirmed', 'declined']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      // Logged teaching sessions: credit moves strictly when learner confirms atomically
+      match /sessions/{sessionId} {
+        allow get: if isValidId(swapId)
+          && isValidId(sessionId)
+          && isSignedIn()
+          && isAcceptedSwapParticipant(swapId);
+        allow list: if isValidId(swapId)
+          && isSignedIn()
+          && isAcceptedSwapParticipant(swapId);
+        allow create: if isValidId(swapId)
+          && isValidId(sessionId)
+          && isSignedIn()
+          && isValidSwapSession(incoming(), swapId, sessionId)
+          && incoming().teacherId == request.auth.uid
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAcceptedSwapParticipant(swapId)
+          && incoming().learnerId in get(/databases/$(database)/documents/swaps/$(swapId)).data.participants;
+        allow update: if isValidId(swapId)
+          && isValidId(sessionId)
+          && isSignedIn()
+          && isValidSwapSession(incoming(), swapId, sessionId)
+          && existing().status == 'pending'
+          && existing().learnerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && (
+            // Action: learner declines without moving credits
+            incoming().status == 'declined'
+            // Action: learner confirms atomically updating both wallets
+            || (incoming().status == 'confirmed'
+              && getAfter(/databases/$(database)/documents/users/$(existing().learnerId)/private/wallet).data.balance
+                == get(/databases/$(database)/documents/users/$(existing().learnerId)/private/wallet).data.balance - 1
+              && getAfter(/databases/$(database)/documents/users/$(existing().learnerId)/private/wallet).data.balance >= 0
+              && getAfter(/databases/$(database)/documents/users/$(existing().learnerId)/private/wallet).data.lastSessionId == sessionId
+              && getAfter(/databases/$(database)/documents/users/$(existing().learnerId)/private/wallet).data.lastSwapId == swapId
+              && getAfter(/databases/$(database)/documents/users/$(existing().teacherId)/private/wallet).data.balance
+                == get(/databases/$(database)/documents/users/$(existing().teacherId)/private/wallet).data.balance + 1
+              && getAfter(/databases/$(database)/documents/users/$(existing().teacherId)/private/wallet).data.lastSessionId == sessionId
+              && getAfter(/databases/$(database)/documents/users/$(existing().teacherId)/private/wallet).data.lastSwapId == swapId)
+          );
+        allow delete: if isValidId(swapId)
+          && isValidId(sessionId)
+          && isSignedIn()
+          && resource != null
+          && existing().teacherId == request.auth.uid
+          && existing().status == 'pending';
+      }
+    }
+
+    function isValidReview(data, expectedReviewId) {
+      return data.keys().hasAll([
+          'reviewId',
+          'swapId',
+          'reviewerId',
+          'reviewerName',
+          'revieweeId',
+          'rating',
+          'comment',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId',
+          'swapId',
+          'reviewerId',
+          'reviewerName',
+          'revieweeId',
+          'rating',
+          'comment',
+          'createdAt'
+        ])
+        && isValidId(data.reviewId)
+        && data.reviewId == expectedReviewId
+        && isValidId(data.swapId)
+        && isValidId(data.reviewerId)
+        && isValidId(data.revieweeId)
+        && data.reviewerId == request.auth.uid
+        && data.reviewerId != data.revieweeId
+        && data.reviewId == (data.swapId + '_' + data.reviewerId)
+        && data.reviewerName is string
+        && data.reviewerName.size() >= 1
+        && data.reviewerName.size() <= 80
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // Public non-PII ratings & reviews strictly tied to completed swaps
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId)
+        && (resource == null || existing().rating in [1, 2, 3, 4, 5]);
+      allow list: if existing().rating in [1, 2, 3, 4, 5];
+      allow create: if isValidId(reviewId)
+        && isSignedIn()
+        && isValidReview(incoming(), reviewId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/swaps/$(incoming().swapId))
+        && get(/databases/$(database)/documents/swaps/$(incoming().swapId)).data.status == 'completed'
+        && request.auth.uid in get(/databases/$(database)/documents/swaps/$(incoming().swapId)).data.participants
+        && incoming().revieweeId in get(/databases/$(database)/documents/swaps/$(incoming().swapId)).data.participants;
+      allow update, delete: if false;
+    }
+  }
+}

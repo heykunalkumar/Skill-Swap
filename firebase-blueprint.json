@@ -1,0 +1,465 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private account record storing user email strictly isolated from public profiles.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this private account record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User's private email address. Never exposed to other users.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was last updated."
+        }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "Public skill exchange profile with zero PII (no email, phone, or address).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name shown to other Skill Swap members.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short introduction about the member and their learning goals.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "skillsToTeach": {
+          "type": "array",
+          "description": "Bounded list of skills this member can teach (max 15)."
+        },
+        "skillsToLearn": {
+          "type": "array",
+          "description": "Bounded list of skills this member wants to learn (max 15)."
+        },
+        "isListed": {
+          "type": "boolean",
+          "description": "Whether this profile is visible on the Browse page."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "bio",
+        "skillsToTeach",
+        "skillsToLearn",
+        "isListed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SwapRequest": {
+      "title": "SwapRequest",
+      "description": "Peer-to-peer skill swap request between two members.",
+      "type": "object",
+      "properties": {
+        "swapId": {
+          "type": "string",
+          "description": "Unique identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUserId": {
+          "type": "string",
+          "description": "UID of the member sending the request.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUserName": {
+          "type": "string",
+          "description": "Display name of the sender at request time.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toUserId": {
+          "type": "string",
+          "description": "UID of the member receiving the request.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUserName": {
+          "type": "string",
+          "description": "Display name of the recipient at request time.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "offerSkill": {
+          "type": "string",
+          "description": "Skill the sender offers to teach.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "requestSkill": {
+          "type": "string",
+          "description": "Skill the sender wants to learn.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "message": {
+          "type": "string",
+          "description": "Optional short introduction note.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the swap request.",
+          "enum": ["pending", "accepted", "rejected", "completed"]
+        },
+        "participants": {
+          "type": "array",
+          "description": "Two-element list containing [fromUserId, toUserId]."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when swap request was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when swap request was last updated."
+        }
+      },
+      "required": [
+        "swapId",
+        "fromUserId",
+        "fromUserName",
+        "toUserId",
+        "toUserName",
+        "offerSkill",
+        "requestSkill",
+        "message",
+        "status",
+        "participants",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SwapMessage": {
+      "title": "SwapMessage",
+      "description": "Chat message between the two participants of an accepted swap request.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "Unique identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "swapId": {
+          "type": "string",
+          "description": "Parent swap request document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message sender.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the message sender.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was sent."
+        }
+      },
+      "required": ["messageId", "swapId", "senderId", "senderName", "text", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "1-5 star rating and short review submitted after a swap is completed.",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "description": "Deterministic ID ({swapId}_{reviewerId}) ensuring one review per user per swap.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "swapId": {
+          "type": "string",
+          "description": "Completed swap request document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerId": {
+          "type": "string",
+          "description": "UID of the user giving the rating.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "description": "Display name of the reviewer.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "revieweeId": {
+          "type": "string",
+          "description": "UID of the user receiving the rating.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Optional short review comment.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when review was submitted."
+        }
+      },
+      "required": [
+        "reviewId",
+        "swapId",
+        "reviewerId",
+        "reviewerName",
+        "revieweeId",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
+    },
+    "CreditWallet": {
+      "title": "CreditWallet",
+      "description": "Private credit balance for a user. Starts at 2 credits and changes atomically on learner-confirmed sessions.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this wallet.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "balance": {
+          "type": "integer",
+          "description": "Available learning credits (never negative)."
+        },
+        "earnedTotal": {
+          "type": "integer",
+          "description": "Total credits earned by teaching confirmed sessions."
+        },
+        "spentTotal": {
+          "type": "integer",
+          "description": "Total credits spent by learning confirmed sessions."
+        },
+        "lastSessionId": {
+          "type": "string",
+          "description": "Most recent session ID that triggered a credit transfer.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "lastSwapId": {
+          "type": "string",
+          "description": "Parent swap ID for lastSessionId.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when wallet was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when wallet was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "balance",
+        "earnedTotal",
+        "spentTotal",
+        "lastSessionId",
+        "lastSwapId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SwapSession": {
+      "title": "SwapSession",
+      "description": "A logged teaching session under an accepted or completed swap. Credits move only when the learner confirms.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Unique identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "swapId": {
+          "type": "string",
+          "description": "Parent swap request document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "UID of the user who taught the session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Display name of the teacher.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "learnerId": {
+          "type": "string",
+          "description": "UID of the user who learned the session and confirms it.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "learnerName": {
+          "type": "string",
+          "description": "Display name of the learner.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "skill": {
+          "type": "string",
+          "description": "Skill taught during the session.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "description": "Confirmation state of the session.",
+          "enum": ["pending", "confirmed", "declined"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was logged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session status last changed."
+        }
+      },
+      "required": [
+        "sessionId",
+        "swapId",
+        "teacherId",
+        "teacherName",
+        "learnerId",
+        "learnerName",
+        "skill",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Strictly owner-only private document storing the user's email address."
+    },
+    "/users/{userId}/private/wallet": {
+      "schema": { "$ref": "#/entities/CreditWallet" },
+      "description": "Private credit balance document updated atomically on learner-confirmed sessions."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public skill profiles without any PII, queryable on Browse when isListed == true."
+    },
+    "/swaps/{swapId}": {
+      "schema": { "$ref": "#/entities/SwapRequest" },
+      "description": "Swap requests visible and mutable only by participating sender and recipient."
+    },
+    "/swaps/{swapId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SwapMessage" },
+      "description": "Real-time chat messages strictly restricted to participants after the parent swap is accepted."
+    },
+    "/swaps/{swapId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SwapSession" },
+      "description": "Logged teaching sessions requiring learner confirmation before credits transfer."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public non-PII 1-5 star ratings and short reviews created only after a swap is completed."
+    }
+  }
+}
